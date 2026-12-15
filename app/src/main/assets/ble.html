@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#0f1519;color:#eef3f5;padding:18px 16px 30px}
+h2{margin:0 0 4px;font-size:20px}h3{margin:20px 0 8px;font-size:16px;color:#cfe0e6}
+p,.note{color:#9fb0b8;line-height:1.5;font-size:14px;margin:6px 0}
+button{width:100%;min-height:50px;border:0;border-radius:12px;font-size:16px;font-weight:700;background:#2e7d5b;color:#fff;margin-top:8px}
+button.alt{background:#2a363e} button.blue{background:#1e5aa8} button:disabled{opacity:.5}
+input{width:100%;box-sizing:border-box;font-size:17px;padding:12px;border-radius:12px;border:1px solid #2a363e;background:#151d22;color:#fff;margin:6px 0}
+.dev{display:flex;justify-content:space-between;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.sw{min-height:84px;border-radius:16px;background:#1c262c;color:#cfd9dd;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0}
+.sw small{font-size:13px;margin-top:4px;color:#8fa0a8}.sw.on{background:#e0b030;color:#111}.sw.on small{color:#3a2c00}
+.row{display:flex;gap:8px}.row button{margin-top:0}
+.st{padding:10px 12px;border-radius:12px;background:#151d22;font-size:14px;margin:8px 0}
+.ok{color:#3ccf8e}.err{color:#ff9d8f}
+.ip{font-size:24px;font-weight:800;color:#f2b632;margin:6px 0;user-select:all}
+#ctl,#wifiBox{display:none}
+</style></head><body>
+<h2>🔵 Bluetooth</h2>
+<p>बोर्ड से 10 मीटर के अंदर रहें। WiFi न हो तब भी स्विच चलेंगे, और नया बोर्ड घर के WiFi से जोड़ सकते हैं।</p>
+<div class="st" id="st">जुड़ा नहीं</div>
+
+<div id="scanBox">
+  <button class="blue" id="sb" onclick="scan()">🔍 पास के GVS बोर्ड खोजें</button>
+  <div id="list"></div>
+</div>
+
+<div id="ctl">
+  <h3 id="bname">बोर्ड</h3>
+  <div class="grid" id="grid"></div>
+  <div class="row" style="margin-top:10px"><button onclick="cmd('A1')">सब ON</button><button class="alt" onclick="cmd('A0')">सब OFF</button></div>
+  <h3>सीन</h3>
+  <div class="grid" id="scn"></div>
+  <div class="st" id="wst"></div>
+  <button class="alt" onclick="toggleWifi()">📶 घर का WiFi सेट करें</button>
+  <div id="wifiBox">
+    <input id="ssid" placeholder="घर के WiFi का नाम (SSID)" autocapitalize="off" autocorrect="off">
+    <input id="pass" placeholder="पासवर्ड" type="password">
+    <button onclick="setWifi()">बोर्ड को WiFi से जोड़ें</button>
+  </div>
+  <div id="ipBox"></div>
+  <button class="alt" onclick="changePin()">🔒 Bluetooth PIN बदलें</button>
+  <button class="alt" onclick="disc()">Bluetooth से अलग करें</button>
+</div>
+<button class="alt" onclick="history.length>1?history.back():GVSApp.setup()">← वापस</button>
+
+<script>
+var F={},cur=null,S=null,N=null,waitIp=0,pinTry=0;
+function $(i){return document.getElementById(i)}
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function st(t,c){var e=$('st');e.className='st '+(c||'');e.textContent=t}
+function bleNote(t){st(t,'err')}
+function scan(){F={};$('list').innerHTML='<p>खोज रहा है… (8 सेकंड)</p>';$('sb').disabled=true;$('sb').textContent='🔍 खोज रहा है…';GVSApp.bleScan()}
+function bleFound(a,n,r){F[a]={n:n,r:r};var h='';for(var k in F)h+='<button class="alt dev" onclick="conn(\''+k+'\')"><span>'+esc(F[k].n)+'</span><small>'+F[k].r+' dBm</small></button>';$('list').innerHTML=h}
+function bleScanEnd(){$('sb').disabled=false;$('sb').textContent='🔍 फिर से खोजें';if(!Object.keys(F).length)$('list').innerHTML='<p>कोई GVS बोर्ड नहीं मिला। बोर्ड चालू है? पास में हैं? बोर्ड पर V2.4 फ़र्मवेयर है?</p>'}
+function conn(a){cur=a;pinTry=0;st('जुड़ रहा है… '+(F[a]?F[a].n:''));GVSApp.bleConnect(a)}
+function pin(){var p='';try{p=GVSApp.getPref('pin_'+cur)}catch(e){}return p||'1234'}
+function bleState(s){
+  if(s==2){st('जुड़ गया ✔ PIN जाँच रहा है…','ok');GVSApp.bleSend('P:'+pin())}
+  else if(s==0){st('Bluetooth कट गया');$('ctl').style.display='none';$('scanBox').style.display='block'}
+}
+function cmd(c){GVSApp.bleSend(c)}
+function bleMsg(l){
+  if(l=='OK:P'){st('जुड़ गया ✔ '+(F[cur]?F[cur].n:''),'ok');$('scanBox').style.display='none';$('ctl').style.display='block';return}
+  if(l=='ERR:PIN'||l=='ERR:AUTH'){
+    var p=prompt('Bluetooth PIN डालें (डिफ़ॉल्ट 1234):','');
+    if(p){try{GVSApp.setPref('pin_'+cur,p)}catch(e){};GVSApp.bleSend('P:'+p)} else st('PIN के बिना नहीं चलेगा','err');return}
+  if(l.indexOf('N:')==0){try{N=JSON.parse(l.slice(2))}catch(e){return}render();return}
+  if(l.indexOf('S:')==0){try{S=JSON.parse(l.slice(2))}catch(e){return}render();wifiShow();return}
+  if(l=='OK:W'){waitIp=Date.now();$('wst').innerHTML='📶 घर के WiFi से जुड़ रहा है… 10–20 सेकंड';poll();return}
+  if(l=='OK:PIN'){st('PIN बदल गया ✔','ok');return}
+  if(l=='ERR:PINLEN'){st('PIN 4 से 8 अंक का रखें','err');return}
+}
+function render(){
+  if(!N||!S)return;$('bname').textContent=N.b||'बोर्ड';
+  var h='';for(var i=0;i<4;i++){var on=(S.s>>i)&1;h+='<button class="sw'+(on?' on':'')+'" onclick="cmd(\'T'+(i+1)+'\')">'+esc(N.n[i])+'<small>'+(on?'ON':'OFF')+'</small></button>'}
+  $('grid').innerHTML=h;
+  var g='';(N.sc||[]).forEach(function(n,i){g+='<button class="alt" style="margin:0" onclick="cmd(\'C'+(i+1)+'\')">🎬 '+esc(n)+'</button>'});$('scn').innerHTML=g;
+}
+function wifiShow(){
+  if(!S)return;
+  if(S.w==1){$('wst').innerHTML='📶 WiFi: <b>'+esc(S.ssid)+'</b> ✔';
+    $('ipBox').innerHTML='<p>बोर्ड का पता:</p><div class="ip">http://'+esc(S.ip)+'</div><button onclick="GVSApp.setIp(\''+S.ip+'\')">WiFi से यह बोर्ड खोलें</button>';
+    waitIp=0}
+  else{$('ipBox').innerHTML='';
+    if(waitIp&&Date.now()-waitIp<=30000){$('wst').innerHTML='📶 घर के WiFi से जुड़ रहा है…';return}
+    if(waitIp){waitIp=0;$('wst').innerHTML='<span class="err">❌ घर के WiFi से नहीं जुड़ा। नाम/पासवर्ड जाँचें।</span>';return}
+    $('wst').innerHTML=S.ssid?'📶 WiFi "'+esc(S.ssid)+'" से जुड़ा नहीं':'📶 WiFi सेट नहीं'}
+}
+function poll(){if(!waitIp)return;cmd('ST');setTimeout(poll,2000)}
+function toggleWifi(){var b=$('wifiBox');b.style.display=b.style.display=='block'?'none':'block';if(S&&S.ssid&&!$('ssid').value)$('ssid').value=S.ssid}
+function setWifi(){var s=$('ssid').value.trim(),p=$('pass').value;if(!s){alert('WiFi का नाम लिखें');return}
+  if(s.indexOf('\t')>=0||p.indexOf('\t')>=0){alert('नाम/पासवर्ड में Tab नहीं होना चाहिए');return}
+  cmd('W:'+s+'\t'+p);$('wifiBox').style.display='none'}
+function changePin(){var p=prompt('नया PIN (4 से 8 अंक):','');if(!p)return;cmd('PIN:'+p);try{GVSApp.setPref('pin_'+cur,p)}catch(e){}}
+function disc(){GVSApp.bleClose();bleState(0)}
+window.addEventListener('load',function(){if(window.GVSApp)scan()});
+</script>
+</body></html>

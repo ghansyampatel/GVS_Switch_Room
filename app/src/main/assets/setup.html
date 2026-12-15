@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#0f1519;color:#eef3f5;padding:28px 20px}
+.logo{width:64px;height:64px;border-radius:16px;background:#f2b632;color:#111;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+h2{margin:0 0 6px}p{color:#9fb0b8;line-height:1.5;font-size:14px}
+input{width:100%;box-sizing:border-box;font-size:20px;padding:14px;border-radius:12px;border:1px solid #2a363e;background:#151d22;color:#fff;margin:10px 0}
+button{width:100%;min-height:52px;border:0;border-radius:12px;font-size:17px;font-weight:700;background:#2e7d5b;color:#fff;margin-top:6px}
+.alt{background:#2a363e}
+.err{background:#3a1f1f;color:#ffb3a8;padding:12px;border-radius:12px;font-size:14px;display:none;margin-bottom:10px}
+</style></head><body>
+<div class="logo">GVS</div>
+<h2>GVS स्विच</h2>
+<div class="err" id="err">बोर्ड से संपर्क नहीं हुआ।<br>• फ़ोन उसी घर के WiFi पर है?<br>• बोर्ड चालू है और IP सही है?</div>
+<button id="sb" onclick="scan()">🔍 घर के WiFi पर बोर्ड खोजें</button>
+<button class="alt" style="background:#1e5aa8" onclick="GVSApp.openBle()">🔵 Bluetooth से चलाएँ / नया बोर्ड WiFi से जोड़ें</button>
+<div id="found"></div>
+<p style="margin-top:18px">या मुख्य बोर्ड का IP खुद लिखें (जिस बोर्ड में बाकी बोर्ड जोड़े हैं)। जैसे <b>192.168.0.200</b></p>
+<input id="ip" inputmode="decimal" placeholder="192.168.0.200">
+<button onclick="go()">खोलें</button>
+<button class="alt" id="retry" style="display:none" onclick="retry()">फिर से कोशिश करें</button>
+<p style="margin-top:22px">बोर्ड अपने WiFi (GVS-Switch-xxxx) पर हो तो फ़ोन उस WiFi से जोड़कर <b>192.168.4.1</b> लिखें।</p>
+<script>
+var cur=(window.GVSApp&&GVSApp.getIp())||'';
+document.getElementById('ip').value=cur||'192.168.0.200';
+if(location.search.indexOf('err')>=0){document.getElementById('err').style.display='block';if(cur)document.getElementById('retry').style.display='block';}
+function clean(v){return v.trim().replace(/^https?:\/\//i,'').replace(/\/.*$/,'');}
+function go(){var v=clean(document.getElementById('ip').value);if(!v){alert('IP लिखें');return;}GVSApp.setIp(v);}
+function retry(){GVSApp.setIp(cur);}
+var F={};
+function scan(){F={};document.getElementById('found').innerHTML='<p>खोज रहा है… (8 सेकंड)</p>';var b=document.getElementById('sb');b.disabled=true;b.textContent='🔍 खोज रहा है…';GVSApp.scan();}
+function onFound(ip,name){F[ip]=name;var h='';for(var k in F)h+='<button class="alt" onclick="GVSApp.setIp(\''+k+'\')">'+esc(F[k])+'  ·  '+k+'</button>';document.getElementById('found').innerHTML=h;}
+function onScanEnd(){var b=document.getElementById('sb');b.disabled=false;b.textContent='🔍 फिर से खोजें';if(!Object.keys(F).length)document.getElementById('found').innerHTML='<p>कोई बोर्ड नहीं मिला। फ़ोन घर के WiFi पर है? बोर्ड चालू है? नीचे IP लिखकर भी खोल सकते हैं।</p>';}
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+window.addEventListener('load',function(){if(window.GVSApp&&!cur)scan();});
+</script>
+</body></html>

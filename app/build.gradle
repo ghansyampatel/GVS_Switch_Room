@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.gvs.switchapp'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.gvs.switchapp"
+        minSdk 21
+        targetSdk 34
+        versionCode 4
+        versionName "1.3"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // अपने फ़ोन के लिए debug APK काफ़ी है (Build > Build APK(s))
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+// कोई बाहरी लाइब्रेरी नहीं – सिर्फ़ Android का अपना WebView
